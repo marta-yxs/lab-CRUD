@@ -70,5 +70,47 @@
             <pre id="resultOutput">{}</pre>
         </div>
     </div>
+
+    <script>
+        const STORAGE_KEY = 'webtech.minimarket.purchases.v1';
+
+        function validateStorageData(data) {
+            if (!Array.isArray(data)) return false;
+            const seenIds = new Set();
+            for (let item of data) {
+                if (typeof item !== 'object' || item === null) return false;
+                const keys = Object.keys(item);
+                if (keys.length !== 4 || !keys.includes('id') || !keys.includes('title') || !keys.includes('quantity') || !keys.includes('completed')) return false;
+                if (typeof item.id !== 'string' || item.id.trim() === '' || seenIds.has(item.id)) return false;
+                seenIds.add(item.id);
+                if (typeof item.title !== 'string' || item.title.trim() !== item.title || item.title.length < 1 || item.title.length > 100) return false;
+                if (typeof item.quantity !== 'number' || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 999) return false;
+                if (typeof item.completed !== 'boolean') return false;
+            }
+            return true;
+        }
+
+        window.purchaseTask = function(command) {
+            if (!command || typeof command.action !== 'string') return { ok: false, error: "unknown-action" };
+
+            let storedItems = [];
+            try {
+                const rawData = localStorage.getItem(STORAGE_KEY);
+                if (rawData !== null) {
+                    const parsed = JSON.parse(rawData);
+                    if (!validateStorageData(parsed)) return { ok: false, error: "storage-corrupted" };
+                    storedItems = parsed;
+                }
+            } catch (e) {
+                return { ok: false, error: e instanceof SyntaxError ? "storage-corrupted" : "storage-unavailable" };
+            }
+
+            if (command.action === "list") {
+                return { ok: true, items: storedItems };
+            }
+
+            return { ok: false, error: "unknown-action" };
+        };
+    </script>
 </body>
 </html>
