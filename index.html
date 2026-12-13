@@ -125,8 +125,139 @@
                     return { ok: false, error: "storage-unavailable" };
                 }
             }
+
+            if (command.action === "update") {
+                const { id, title, quantity, completed } = command;
+                if (typeof title !== 'string' || title.trim().length < 1 || title.trim().length > 100) return { ok: false, error: "invalid-title" };
+                if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return { ok: false, error: "invalid-quantity" };
+                if (typeof completed !== 'boolean') return { ok: false, error: "invalid-completed" };
+
+                const index = storedItems.findIndex(item => item.id === id);
+                if (index === -1) return { ok: false, error: "not-found" };
+
+                const updatedItem = { id: storedItems[index].id, title: title.trim(), quantity: quantity, completed: completed };
+                const updatedItems = [...storedItems];
+                updatedItems[index] = updatedItem;
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedItems));
+                    return { ok: true, item: updatedItem };
+                } catch (e) {
+                    return { ok: false, error: "storage-unavailable" };
+                }
+            }
+
+            if (command.action === "delete") {
+                const { id } = command;
+                const index = storedItems.findIndex(item => item.id === id);
+                if (index === -1) return { ok: false, error: "not-found" };
+
+                const updatedItems = storedItems.filter(item => item.id !== id);
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedItems));
+                    return { ok: true, id: id };
+                } catch (e) {
+                    return { ok: false, error: "storage-unavailable" };
+                }
+            }
+
             return { ok: false, error: "unknown-action" };
         };
+
+        const form = document.getElementById('createForm');
+        const listContainer = document.getElementById('purchasesList');
+        const resultOutput = document.getElementById('resultOutput');
+        const statusMessage = document.getElementById('statusMessage');
+
+        function renderList(items) {
+            listContainer.innerHTML = '';
+            if (items.length === 0) {
+                listContainer.innerHTML = '<li style="color: #94a3b8; justify-content: center;">Список пуст</li>';
+                return;
+            }
+
+            items.forEach(item => {
+                const li = document.createElement('li');
+                const leftDiv = document.createElement('div');
+                leftDiv.className = 'item-info';
+                
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = item.completed;
+                checkbox.addEventListener('change', () => {
+                    const res = window.purchaseTask({ 
+                        action: "update", 
+                        id: item.id, 
+                        title: item.title, 
+                        quantity: item.quantity, 
+                        completed: checkbox.checked 
+                    });
+                    handleResult(res);
+                });
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'item-title' + (item.completed ? ' done' : '');
+                titleSpan.textContent = item.title;
+
+                const qtySpan = document.createElement('span');
+                qtySpan.className = 'item-qty';
+                qtySpan.textContent = `(${item.quantity} шт.)`;
+
+                leftDiv.appendChild(checkbox);
+                leftDiv.appendChild(titleSpan);
+                leftDiv.appendChild(qtySpan);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = 'Удалить';
+                deleteBtn.addEventListener('click', () => {
+                    handleResult(window.purchaseTask({ action: "delete", id: item.id }));
+                });
+
+                li.appendChild(leftDiv);
+                li.appendChild(deleteBtn);
+                listContainer.appendChild(li);
+            });
+        }
+
+        function handleResult(result) {
+            resultOutput.textContent = JSON.stringify(result, null, 2);
+            
+            if (result.ok) {
+                statusMessage.textContent = 'Операция выполнена успешно.';
+                statusMessage.style.color = '#16a34a';
+                statusMessage.style.borderLeftColor = '#16a34a';
+                const listRes = window.purchaseTask({ action: "list" });
+                if (listRes.ok) renderList(listRes.items);
+            } else {
+                statusMessage.textContent = `Ошибка: ${result.error}`;
+                statusMessage.style.color = '#ef4444';
+                statusMessage.style.borderLeftColor = '#ef4444';
+            }
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const res = window.purchaseTask({
+                action: "create",
+                title: document.getElementById('newTitle').value,
+                quantity: Number(document.getElementById('newQuantity').value)
+            });
+            handleResult(res);
+            if (res.ok) form.reset();
+        });
+
+        document.getElementById('refreshBtn').addEventListener('click', () => {
+            handleResult(window.purchaseTask({ action: "list" }));
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const res = window.purchaseTask({ action: "list" });
+            if (res.ok) {
+                renderList(res.items);
+            } else {
+                handleResult(res);
+            }
+        });
     </script>
 </body>
 </html>
