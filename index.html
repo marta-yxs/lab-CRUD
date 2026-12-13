@@ -109,6 +109,22 @@
                 return { ok: true, items: storedItems };
             }
 
+            if (command.action === "create") {
+                const { title, quantity } = command;
+                if (typeof title !== 'string' || title.trim().length < 1 || title.trim().length > 100) return { ok: false, error: "invalid-title" };
+                if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return { ok: false, error: "invalid-quantity" };
+
+                const newId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).substring(2);
+                const newItem = { id: newId, title: title.trim(), quantity: quantity, completed: false };
+                const updatedItems = [...storedItems, newItem];
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedItems));
+                    return { ok: true, item: newItem };
+                } catch (e) {
+                    return { ok: false, error: "storage-unavailable" };
+                }
+            }
             return { ok: false, error: "unknown-action" };
         };
     </script>
